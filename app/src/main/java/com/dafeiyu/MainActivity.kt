@@ -52,6 +52,11 @@ class MainActivity : Activity() {
     private var swCaptureBox: Switch? = null
     private var btnCaptureBox: TextView? = null
 
+    // 主页 ↔ 悬浮窗同步：syncers 负责把控件刷成 AimConfig 最新值，syncing 期间不回写
+    private val syncers = ArrayList<() -> Unit>()
+    private var syncing = false
+    private val cfgListener: () -> Unit = { if (!syncing) refreshAllFromConfig() }
+
     private val h = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -66,6 +71,7 @@ class MainActivity : Activity() {
         window.statusBarColor = 0xFF070B1A.toInt()
         window.navigationBarColor = 0xFF070B1A.toInt()
         buildUi()
+        AimConfig.addListener(cfgListener)
         BootInit.onUpdate = { refreshBootCard() }
         BootInit.start(this)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -75,12 +81,30 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        refreshAllFromConfig()
         h.post(ticker)
     }
 
     override fun onPause() {
         super.onPause()
         h.removeCallbacks(ticker)
+    }
+
+    override fun onDestroy() {
+        AimConfig.removeListener(cfgListener)
+        super.onDestroy()
+    }
+
+    /** 悬浮窗（或其它入口）改了 AimConfig 后，把主页控件刷成最新值；不触发回写 */
+    private fun refreshAllFromConfig() {
+        syncing = true
+        try {
+            for (s in syncers) {
+                try { s() } catch (_: Throwable) {}
+            }
+        } finally {
+            syncing = false
+        }
     }
 
     // ---------------- UI ----------------
@@ -216,33 +240,33 @@ class MainActivity : Activity() {
 
         // ── 陀螺仪瞄准（唯一执行通道）──
         val gyro = section("陀螺仪瞄准 · 唯一执行通道")
-        addSwitch(gyro, "陀螺仪注入总开关", "libgyro_shim.so hook 传感器 poll/read，写角度增量，不产生任何触摸事件", AimConfig.gyroEnabled) {
+        addSwitch(gyro, "陀螺仪注入总开关", "libgyro_shim.so hook 传感器 poll/read，写角度增量，不产生任何触摸事件", AimConfig.gyroEnabled, getValue = { AimConfig.gyroEnabled }) {
             AimConfig.gyroEnabled = it
             AimConfig.save(this)
         }
         addSlider(gyro, "增益 GAIN", 0.20f, 2.00f, 0.05f, AimConfig.gyroGain, { String.format("%.2f", it) },
-            onStop = { pushGyroCfg() }) { AimConfig.gyroGain = it }
+            onStop = { pushGyroCfg() }, getValue = { AimConfig.gyroGain }) { AimConfig.gyroGain = it }
         addSlider(gyro, "角度换算 DEG/PX", 0.05f, 1.00f, 0.01f, AimConfig.gyroDegPerPx, { String.format("%.2f °/px", it) },
-            onStop = { pushGyroCfg() }) { AimConfig.gyroDegPerPx = it }
+            onStop = { pushGyroCfg() }, getValue = { AimConfig.gyroDegPerPx }) { AimConfig.gyroDegPerPx = it }
         addSlider(gyro, "死区 DEADBAND", 0.00f, 0.50f, 0.01f, AimConfig.gyroDeadbandDeg, { String.format("%.2f °", it) },
-            onStop = { pushGyroCfg() }) { AimConfig.gyroDeadbandDeg = it }
+            onStop = { pushGyroCfg() }, getValue = { AimConfig.gyroDeadbandDeg }) { AimConfig.gyroDeadbandDeg = it }
         addSlider(gyro, "最大角速度 MAX DEG/S", 200f, 3600f, 100f, AimConfig.gyroMaxDegPerSec, { String.format("%.0f °/s", it) },
-            onStop = { pushGyroCfg() }) { AimConfig.gyroMaxDegPerSec = it }
-        addSwitch(gyro, "甩枪加速 FLICK BOOST", "手动快速转视角时，按误差分段放大增益/限速/单步并压低平滑滞后，防止跟不上锁敌", AimConfig.flickBoost) {
+            onStop = { pushGyroCfg() }, getValue = { AimConfig.gyroMaxDegPerSec }) { AimConfig.gyroMaxDegPerSec = it }
+        addSwitch(gyro, "甩枪加速 FLICK BOOST", "手动快速转视角时，按误差分段放大增益/限速/单步并压低平滑滞后，防止跟不上锁敌", AimConfig.flickBoost, getValue = { AimConfig.flickBoost }) {
             AimConfig.flickBoost = it; AimConfig.save(this)
         }
-        addSlider(gyro, "甩枪倍率 FLICK MAX", 1.00f, 4.00f, 0.25f, AimConfig.flickBoostMax, { String.format("%.2f x", it) }) {
+        addSlider(gyro, "甩枪倍率 FLICK MAX", 1.00f, 4.00f, 0.25f, AimConfig.flickBoostMax, { String.format("%.2f x", it) }, getValue = { AimConfig.flickBoostMax }) {
             AimConfig.flickBoostMax = it
         }
-        addSlider(gyro, "单步上限 MAX STEP", 0.50f, 10.00f, 0.50f, AimConfig.gyroMaxStepDeg, { String.format("%.1f °", it) }) { AimConfig.gyroMaxStepDeg = it }
-        addSlider(gyro, "平滑 SMOOTH", 0.00f, 0.90f, 0.05f, AimConfig.gyroSmooth, { String.format("%.2f", it) }) { AimConfig.gyroSmooth = it }
+        addSlider(gyro, "单步上限 MAX STEP", 0.50f, 10.00f, 0.50f, AimConfig.gyroMaxStepDeg, { String.format("%.1f °", it) }, getValue = { AimConfig.gyroMaxStepDeg }) { AimConfig.gyroMaxStepDeg = it }
+        addSlider(gyro, "平滑 SMOOTH", 0.00f, 0.90f, 0.05f, AimConfig.gyroSmooth, { String.format("%.2f", it) }, getValue = { AimConfig.gyroSmooth }) { AimConfig.gyroSmooth = it }
 
         gyro.addView(TextView(this).apply {
             text = "注入目标"
             textSize = 11f; setTextColor(0xFF8FA3C8.toInt())
             setPadding(0, dp(10), 0, dp(2))
         })
-        choiceRow(gyro, listOf("目标进程", "system_server"), AimConfig.gyroHookMode) {
+        choiceRow(gyro, listOf("目标进程", "system_server"), AimConfig.gyroHookMode, getCurrent = { AimConfig.gyroHookMode }) {
             AimConfig.gyroHookMode = it
             AimConfig.save(this)
             recreate()
@@ -297,7 +321,7 @@ class MainActivity : Activity() {
             textSize = 10.5f; setTextColor(0xFF66779A.toInt())
             setPadding(0, dp(2), 0, dp(2))
         })
-        choiceRow(gyro, listOf("自动", "X", "Y", "Z"), AimConfig.gyroYawAxis + 1) {
+        choiceRow(gyro, listOf("自动", "X", "Y", "Z"), AimConfig.gyroYawAxis + 1, getCurrent = { AimConfig.gyroYawAxis + 1 }) {
             AimConfig.gyroYawAxis = it - 1
             AimConfig.save(this)
             pushGyroCfg()
@@ -307,33 +331,33 @@ class MainActivity : Activity() {
             textSize = 10.5f; setTextColor(0xFF66779A.toInt())
             setPadding(0, dp(6), 0, dp(2))
         })
-        choiceRow(gyro, listOf("自动", "X", "Y", "Z"), AimConfig.gyroPitchAxis + 1) {
+        choiceRow(gyro, listOf("自动", "X", "Y", "Z"), AimConfig.gyroPitchAxis + 1, getCurrent = { AimConfig.gyroPitchAxis + 1 }) {
             AimConfig.gyroPitchAxis = it - 1
             AimConfig.save(this)
             pushGyroCfg()
         }
-        addSwitch(gyro, "YAW 反向", "gyroInvertYaw：水平方向反了就把这个打开", AimConfig.gyroInvertYaw) {
+        addSwitch(gyro, "YAW 反向", "gyroInvertYaw：水平方向反了就把这个打开", AimConfig.gyroInvertYaw, getValue = { AimConfig.gyroInvertYaw }) {
             AimConfig.gyroInvertYaw = it; AimConfig.save(this)
         }
-        addSwitch(gyro, "PITCH 反向", "gyroInvertPitch：上下方向反了就把这个打开", AimConfig.gyroInvertPitch) {
+        addSwitch(gyro, "PITCH 反向", "gyroInvertPitch：上下方向反了就把这个打开", AimConfig.gyroInvertPitch, getValue = { AimConfig.gyroInvertPitch }) {
             AimConfig.gyroInvertPitch = it; AimConfig.save(this)
         }
-        addSwitch(gyro, "陀螺仪压枪", "recoilEnabled：大肥鱼口径，每帧抬枪 = 压枪强度 × 压枪角度，锁定后持续生效（只走陀螺仪）", AimConfig.gyroRecoilEnabled) {
+        addSwitch(gyro, "陀螺仪压枪", "recoilEnabled：大肥鱼口径，每帧抬枪 = 压枪强度 × 压枪角度，锁定后持续生效（只走陀螺仪）", AimConfig.gyroRecoilEnabled, getValue = { AimConfig.gyroRecoilEnabled }) {
             AimConfig.gyroRecoilEnabled = it; AimConfig.save(this)
         }
-        addSlider(gyro, "压枪强度 STRENGTH", 0.00f, 8.00f, 0.25f, AimConfig.recoilStrength, { String.format("%.2f x", it) }) {
+        addSlider(gyro, "压枪强度 STRENGTH", 0.00f, 8.00f, 0.25f, AimConfig.recoilStrength, { String.format("%.2f x", it) }, getValue = { AimConfig.recoilStrength }) {
             AimConfig.recoilStrength = it; AimConfig.save(this)
         }
-        addSlider(gyro, "压枪角度 RECOIL °/帧", 0.00f, 0.30f, 0.01f, AimConfig.gyroRecoilDegPerUnit, { String.format("%.2f °", it) }) {
+        addSlider(gyro, "压枪角度 RECOIL °/帧", 0.00f, 0.30f, 0.01f, AimConfig.gyroRecoilDegPerUnit, { String.format("%.2f °", it) }, getValue = { AimConfig.gyroRecoilDegPerUnit }) {
             AimConfig.gyroRecoilDegPerUnit = it
         }
         col.addView(gyro, lp(dp(16)))
 
         // ── 识别与锁定 ──
         val lock = section("识别与锁定 · 目标 → 误差")
-        addSlider(lock, "置信度 CONFIDENCE", 0.10f, 0.90f, 0.05f, AimConfig.confidence, { String.format("%.2f", it) }) { AimConfig.confidence = it }
-        addSlider(lock, "锁敌范围 RANGE", 80f, 1600f, 40f, AimConfig.range.toFloat(), { String.format("%.0f px", it) }) { AimConfig.range = it.toInt() }
-        addSlider(lock, "截取范围 CACHED RANGE", 50f, 800f, 50f, AimConfig.captureRange.toFloat(), { String.format("%.0f px", it) }) {
+        addSlider(lock, "置信度 CONFIDENCE", 0.10f, 0.90f, 0.05f, AimConfig.confidence, { String.format("%.2f", it) }, getValue = { AimConfig.confidence }) { AimConfig.confidence = it }
+        addSlider(lock, "锁敌范围 RANGE", 80f, 1600f, 40f, AimConfig.range.toFloat(), { String.format("%.0f px", it) }, getValue = { AimConfig.range.toFloat() }) { AimConfig.range = it.toInt() }
+        addSlider(lock, "截取范围 CACHED RANGE", 50f, 800f, 50f, AimConfig.captureRange.toFloat(), { String.format("%.0f px", it) }, getValue = { AimConfig.captureRange.toFloat() }) {
             AimConfig.captureRange = it.toInt()
         }
         lock.addView(TextView(this).apply {
@@ -342,24 +366,24 @@ class MainActivity : Activity() {
             setTextColor(0xFF66779A.toInt())
             setPadding(0, dp(2), 0, dp(4))
         })
-        addSlider(lock, "框内瞄准 BOX RATIO", 0.00f, 1.00f, 0.05f, AimConfig.boxAimRatio, { String.format("%.2f", it) }) { AimConfig.boxAimRatio = it }
-        addSlider(lock, "纵向偏移 OFFSET Y", 0.00f, 1.00f, 0.05f, AimConfig.aimOffsetYRatio, { String.format("%.2f", it) }) { AimConfig.aimOffsetYRatio = it }
-        addSlider(lock, "预测倍率 PREDICT", 0.00f, 1.50f, 0.05f, AimConfig.aimPredictionMultiplier, { String.format("%.2f", it) }) { AimConfig.aimPredictionMultiplier = it }
-        addSlider(lock, "锁框阈值 LOCK", 0.10f, 1.00f, 0.05f, AimConfig.lockBoxThreshold, { String.format("%.2f", it) }) { AimConfig.lockBoxThreshold = it }
-        addSlider(lock, "中心权重 CENTER", 0.00f, 1.00f, 0.05f, AimConfig.lockCenterWeight, { String.format("%.2f", it) }) { AimConfig.lockCenterWeight = it }
-        addSlider(lock, "丢失容忍 LOST FRAMES", 0f, 20f, 1f, AimConfig.targetLostTolerance.toFloat(), { String.format("%.0f 帧", it) }) { AimConfig.targetLostTolerance = it.toInt() }
-        addSlider(lock, "收敛阈值 CONVERGE", 1f, 40f, 1f, AimConfig.convergeThresh, { String.format("%.0f px", it) }) { AimConfig.convergeThresh = it }
-        addSlider(lock, "死区保持 DEADZONE HOLD", 1f, 10f, 1f, AimConfig.deadzoneHoldFrames.toFloat(), { String.format("%.0f 帧", it) }) { AimConfig.deadzoneHoldFrames = it.toInt() }
+        addSlider(lock, "框内瞄准 BOX RATIO", 0.00f, 1.00f, 0.05f, AimConfig.boxAimRatio, { String.format("%.2f", it) }, getValue = { AimConfig.boxAimRatio }) { AimConfig.boxAimRatio = it }
+        addSlider(lock, "纵向偏移 OFFSET Y", 0.00f, 1.00f, 0.05f, AimConfig.aimOffsetYRatio, { String.format("%.2f", it) }, getValue = { AimConfig.aimOffsetYRatio }) { AimConfig.aimOffsetYRatio = it }
+        addSlider(lock, "预测倍率 PREDICT", 0.00f, 1.50f, 0.05f, AimConfig.aimPredictionMultiplier, { String.format("%.2f", it) }, getValue = { AimConfig.aimPredictionMultiplier }) { AimConfig.aimPredictionMultiplier = it }
+        addSlider(lock, "锁框阈值 LOCK", 0.10f, 1.00f, 0.05f, AimConfig.lockBoxThreshold, { String.format("%.2f", it) }, getValue = { AimConfig.lockBoxThreshold }) { AimConfig.lockBoxThreshold = it }
+        addSlider(lock, "中心权重 CENTER", 0.00f, 1.00f, 0.05f, AimConfig.lockCenterWeight, { String.format("%.2f", it) }, getValue = { AimConfig.lockCenterWeight }) { AimConfig.lockCenterWeight = it }
+        addSlider(lock, "丢失容忍 LOST FRAMES", 0f, 20f, 1f, AimConfig.targetLostTolerance.toFloat(), { String.format("%.0f 帧", it) }, getValue = { AimConfig.targetLostTolerance.toFloat() }) { AimConfig.targetLostTolerance = it.toInt() }
+        addSlider(lock, "收敛阈值 CONVERGE", 1f, 40f, 1f, AimConfig.convergeThresh, { String.format("%.0f px", it) }, getValue = { AimConfig.convergeThresh }) { AimConfig.convergeThresh = it }
+        addSlider(lock, "死区保持 DEADZONE HOLD", 1f, 10f, 1f, AimConfig.deadzoneHoldFrames.toFloat(), { String.format("%.0f 帧", it) }, getValue = { AimConfig.deadzoneHoldFrames.toFloat() }) { AimConfig.deadzoneHoldFrames = it.toInt() }
         col.addView(lock, lp(dp(16)))
 
         // ── Kalman 追踪 ──
         val kal = section("Kalman 追踪")
-        addSwitch(kal, "轨迹预测", "常速度卡尔曼 + 同类别 0.75·IoU+0.25·中心评分 匹配（对齐大肥鱼），漏检帧只做短时外推", AimConfig.kalmanPredictEnabled) {
+        addSwitch(kal, "轨迹预测", "常速度卡尔曼 + 同类别 0.75·IoU+0.25·中心评分 匹配（对齐大肥鱼），漏检帧只做短时外推", AimConfig.kalmanPredictEnabled, getValue = { AimConfig.kalmanPredictEnabled }) {
             AimConfig.kalmanPredictEnabled = it; AimConfig.save(this)
         }
-        addSlider(kal, "框平滑 BOX SMOOTH", 0.05f, 0.95f, 0.05f, AimConfig.kalmanBoxSmooth, { String.format("%.2f", it) }) { AimConfig.kalmanBoxSmooth = it }
-        addSlider(kal, "匹配阈值 IOU", 0.05f, 0.90f, 0.05f, AimConfig.kalmanIouThreshold, { String.format("%.2f", it) }) { AimConfig.kalmanIouThreshold = it }
-        addSlider(kal, "最大漏检帧 MAX MISSED", 1f, 10f, 1f, AimConfig.kalmanMaxMissed.toFloat(), { String.format("%.0f 帧", it) }) { AimConfig.kalmanMaxMissed = it.toInt() }
+        addSlider(kal, "框平滑 BOX SMOOTH", 0.05f, 0.95f, 0.05f, AimConfig.kalmanBoxSmooth, { String.format("%.2f", it) }, getValue = { AimConfig.kalmanBoxSmooth }) { AimConfig.kalmanBoxSmooth = it }
+        addSlider(kal, "匹配阈值 IOU", 0.05f, 0.90f, 0.05f, AimConfig.kalmanIouThreshold, { String.format("%.2f", it) }, getValue = { AimConfig.kalmanIouThreshold }) { AimConfig.kalmanIouThreshold = it }
+        addSlider(kal, "最大漏检帧 MAX MISSED", 1f, 10f, 1f, AimConfig.kalmanMaxMissed.toFloat(), { String.format("%.0f 帧", it) }, getValue = { AimConfig.kalmanMaxMissed.toFloat() }) { AimConfig.kalmanMaxMissed = it.toInt() }
         col.addView(kal, lp(dp(16)))
 
         // ── 模型与后端 ──
@@ -369,7 +393,7 @@ class MainActivity : Activity() {
             textSize = 11f; setTextColor(0xFF8FA3C8.toInt())
             setPadding(0, dp(4), 0, dp(2))
         })
-        choiceRow(mdl, listOf("大碗三角洲 320", "大碗三角洲 256"), AimConfig.modelIndex) { idx ->
+        choiceRow(mdl, listOf("大碗三角洲 320", "大碗三角洲 256"), AimConfig.modelIndex, getCurrent = { AimConfig.modelIndex }) { idx ->
             AimConfig.modelIndex = idx
             AimConfig.model = if (idx == 1) AimConfig.MODEL_256 else AimConfig.MODEL_320
             AimConfig.input = if (idx == 1) 256 else 320
@@ -395,7 +419,7 @@ class MainActivity : Activity() {
                 }
             }, "switch-model").apply { isDaemon = true; start() }
         }
-        addSwitch(mdl, "强制 CPU 推理", "useCpuInference：关掉 QNN/GPU，走 CPU（更慢但兼容）", AimConfig.useCpuInference) {
+        addSwitch(mdl, "强制 CPU 推理", "useCpuInference：关掉 QNN/GPU，走 CPU（更慢但兼容）", AimConfig.useCpuInference, getValue = { AimConfig.useCpuInference }) {
             AimConfig.useCpuInference = it; AimConfig.save(this)
             Thread({
                 val ok = BootInit.ensureModel(applicationContext)
@@ -413,7 +437,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, dp(2))
         })
         val threadVals = listOf(2, 4, 6, 8)
-        choiceRow(mdl, threadVals.map { "$it 线程" }, (threadVals.indexOf(AimConfig.cpuThreadCount)).coerceAtLeast(0)) { idx ->
+        choiceRow(mdl, threadVals.map { "$it 线程" }, (threadVals.indexOf(AimConfig.cpuThreadCount)).coerceAtLeast(0), getCurrent = { (threadVals.indexOf(AimConfig.cpuThreadCount)).coerceAtLeast(0) }) { idx ->
             AimConfig.cpuThreadCount = threadVals[idx]; AimConfig.save(this)
             Toast.makeText(this, "重载线程数 ${AimConfig.cpuThreadCount}…", Toast.LENGTH_SHORT).show()
             Thread({
@@ -426,10 +450,10 @@ class MainActivity : Activity() {
                 }
             }, "switch-threads").apply { isDaemon = true; start() }
         }
-        addSwitch(mdl, "自适应提速", "autoSpeed：40ms 延迟预算闭环，按 sqrt(40/EMA) 直接算送检半径，滞回死区 + 单帧熔断，最低 80×80（默认开）", AimConfig.autoSpeed) {
+        addSwitch(mdl, "自适应提速", "autoSpeed：40ms 延迟预算闭环，按 sqrt(40/EMA) 直接算送检半径，滞回死区 + 单帧熔断，最低 80×80（默认开）", AimConfig.autoSpeed, getValue = { AimConfig.autoSpeed }) {
             AimConfig.autoSpeed = it; AimConfig.save(this)
         }
-        addSwitch(mdl, "极速模式", "fastMode：推理余量调度——可选工作按余量 2~15Hz 自适应，无几何显示时不构造检测框（默认开）", AimConfig.fastMode) {
+        addSwitch(mdl, "极速模式", "fastMode：推理余量调度——可选工作按余量 2~15Hz 自适应，无几何显示时不构造检测框（默认开）", AimConfig.fastMode, getValue = { AimConfig.fastMode }) {
             AimConfig.fastMode = it; AimConfig.save(this)
             if (it) CaptureService.preview = null
             CaptureService.invalidateHud()
@@ -444,7 +468,7 @@ class MainActivity : Activity() {
             setTextColor(0xFFF87171.toInt())
             setPadding(0, dp(2), 0, dp(6))
         })
-        addSwitch(sw, "显示状态栏", "showHudStatus：FPS / 推理耗时 / 陀螺仪错误 + 7 类图例", AimConfig.showHudStatus) {
+        addSwitch(sw, "显示状态栏", "showHudStatus：FPS / 推理耗时 / 陀螺仪错误 + 7 类图例", AimConfig.showHudStatus, getValue = { AimConfig.showHudStatus }) {
             AimConfig.showHudStatus = it; AimConfig.save(this); CaptureService.invalidateHud()
         }
         fun applyCaptureBox(on: Boolean) {
@@ -454,7 +478,7 @@ class MainActivity : Activity() {
             btnCaptureBox?.text = if (on) "关闭采集框显示" else "显示采集框"
             CaptureService.invalidateHud()
         }
-        swCaptureBox = addSwitch(sw, "显示采集框", "showCaptureBox：左上角缩略画面 + 采集尺寸/亮度（会被录屏采集）", AimConfig.showCaptureBox) {
+        swCaptureBox = addSwitch(sw, "显示采集框", "showCaptureBox：左上角缩略画面 + 采集尺寸/亮度（会被录屏采集）", AimConfig.showCaptureBox, getValue = { AimConfig.showCaptureBox }) {
             applyCaptureBox(it)
         }
         btnCaptureBox = TextView(this).apply {
@@ -474,16 +498,46 @@ class MainActivity : Activity() {
         sw.addView(btnCaptureBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(2)
         })
-        addSwitch(sw, "显示范围圈", "showCaptureRange：锁敌范围圆环", AimConfig.showCaptureRange) {
+        addSwitch(sw, "显示范围圈", "showCaptureRange：锁敌范围圆环", AimConfig.showCaptureRange, getValue = { AimConfig.showCaptureRange }) {
             AimConfig.showCaptureRange = it; AimConfig.save(this); CaptureService.invalidateHud()
         }
-        addSwitch(sw, "显示检测框", "showDetectionBox：全部检测框与类别标签", AimConfig.showDetectionBox) {
+        addSwitch(sw, "显示检测框", "showDetectionBox：全部检测框与类别标签", AimConfig.showDetectionBox, getValue = { AimConfig.showDetectionBox }) {
             AimConfig.showDetectionBox = it; AimConfig.save(this); CaptureService.invalidateHud()
         }
-        addSwitch(sw, "显示中心准星", "showCenterDot：屏幕中心点与十字", AimConfig.showCenterDot) {
+        addSwitch(sw, "显示中心准星", "showCenterDot：屏幕中心点与十字", AimConfig.showCenterDot, getValue = { AimConfig.showCenterDot }) {
             AimConfig.showCenterDot = it; AimConfig.save(this); CaptureService.invalidateHud()
         }
         col.addView(sw, lp(dp(16)))
+
+        // ── 专属版陀螺仪悬浮窗（大肥鱼悬浮窗改造）──
+        val fl = section("陀螺仪悬浮窗 · 专属版")
+        fl.addView(TextView(this).apply {
+            text = "大肥鱼悬浮窗改造：只保留陀螺仪链路参数，可拖动 / 收起；悬浮窗改的数值会同步到这里，这里改的也会同步到悬浮窗"
+            textSize = 10f
+            setTextColor(0xFF66779A.toInt())
+            setPadding(0, dp(2), 0, dp(4))
+        })
+        addSwitch(fl, "显示陀螺仪悬浮窗", "需要悬浮窗权限；打开后悬浮在屏幕左上，按住标题栏可拖动", GyroPanel.isShowing(),
+            getValue = { GyroPanel.isShowing() }) { on ->
+            if (on) {
+                if (!Settings.canDrawOverlays(this)) {
+                    Toast.makeText(this, "请先授予悬浮窗权限", Toast.LENGTH_SHORT).show()
+                    try {
+                        startActivity(Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        ))
+                    } catch (_: Throwable) {}
+                    GyroPanel.hide()
+                } else if (!GyroPanel.show(this)) {
+                    Toast.makeText(this, "悬浮窗打开失败", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                GyroPanel.hide()
+            }
+            refreshAllFromConfig()
+        }
+        col.addView(fl, lp(dp(16)))
 
         // 7 类目标筛选：两行色块，点一下切换是否纳入可锁集合
         val clsCard = section("锁敌类别 · 点击开关")
@@ -530,6 +584,7 @@ class MainActivity : Activity() {
             chipRows.addView(chips)
         }
         clsCard.addView(chipRows)
+        syncers.add { refreshChips(chipViews) }
         clsCard.addView(TextView(this).apply {
             text = "敌方 body/head/range_* 可锁；friendly/item/infrared 默认排除"
             textSize = 10f
@@ -662,7 +717,9 @@ class MainActivity : Activity() {
     }
 
     /** 分段单选（等宽一排）；点选后立刻刷新自身高亮，再回调 onPick */
-    private fun choiceRow(parent: LinearLayout, labels: List<String>, current: Int, onPick: (Int) -> Unit) {
+    private fun choiceRow(parent: LinearLayout, labels: List<String>, current: Int,
+                          getCurrent: (() -> Int)? = null,
+                          onPick: (Int) -> Unit) {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val btns = ArrayList<TextView>(labels.size)
         fun highlight(sel: Int) {
@@ -695,12 +752,17 @@ class MainActivity : Activity() {
         }
         highlight(current)
         parent.addView(row)
+        syncers.add {
+            val sel = try { (getCurrent ?: { current })() } catch (_: Throwable) { current }
+            highlight(sel.coerceIn(0, labels.size - 1))
+        }
     }
 
     private fun addSlider(
         parent: LinearLayout, label: String,
         min: Float, max: Float, step: Float, value: Float,
         fmt: (Float) -> String,
+        getValue: (() -> Float)? = null,
         onStop: (() -> Unit)? = null,
         onChange: (Float) -> Unit
     ) {
@@ -734,10 +796,11 @@ class MainActivity : Activity() {
             override fun onProgressChanged(seekBar: SeekBar?, p: Int, fromUser: Boolean) {
                 val v = min + p * step
                 valTv.text = fmt(v)
-                if (fromUser) onChange(v)
+                if (fromUser && !syncing) onChange(v)
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                if (syncing) return
                 if (onStop != null) onStop() else AimConfig.save(this@MainActivity)
             }
         })
@@ -745,11 +808,19 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
+        syncers.add {
+            val v = try { (getValue ?: { value })() } catch (_: Throwable) { value }
+            val p = ((v - min) / step).toInt().coerceIn(0, steps)
+            if (sb.progress != p) sb.progress = p
+            valTv.text = fmt(v)
+        }
     }
 
     private fun addSwitch(
         parent: LinearLayout, label: String, desc: String,
-        value: Boolean, onChange: (Boolean) -> Unit
+        value: Boolean,
+        getValue: (() -> Boolean)? = null,
+        onChange: (Boolean) -> Unit
     ): Switch {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -776,12 +847,17 @@ class MainActivity : Activity() {
             )
         }
         sw.setOnCheckedChangeListener { _, b ->
+            if (syncing) return@setOnCheckedChangeListener
             onChange(b)
             AimConfig.save(this@MainActivity)
         }
         row.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(sw)
         parent.addView(row)
+        syncers.add {
+            val v = try { (getValue ?: { value })() } catch (_: Throwable) { value }
+            if (sw.isChecked != v) sw.isChecked = v
+        }
         return sw
     }
 

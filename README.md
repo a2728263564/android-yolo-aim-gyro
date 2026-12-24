@@ -86,6 +86,7 @@ app/src/main/java/com/dafeiyu/
 ├─ KalmanTracker.kt      常速度卡尔曼轨迹
 ├─ DeltaClasses.kt       大碗三角洲 7 类定义与配色
 ├─ Detection.kt / HudView.kt / ProjectionHolder.kt / Ui.kt
+├─ GyroPanel.kt          专属版陀螺仪悬浮窗（大肥鱼悬浮窗改造：可拖动/收起，参数与主页双向同步）
 app/src/main/java/com/yolotouchhelp/aimbot/inference/JniCallBack.kt   native 推理桥（符号不可改名）
 app/src/main/jniLibs/arm64-v8a/   libaimbot.so / libroot_daemon.so / libgyro_shim.so / QNN 全套 / tflite
 app/src/main/assets/              Dawan_0121_v11s_320_float32.tflite / _256_float32.tflite
@@ -218,6 +219,12 @@ tools/preflight.py                构建前静态自检（纯 Python，无需 JD
 **防闪框**：1) HUD 绘制默认全关，不污染采集画面；2) 漏检一帧且目标仍在容忍期内保留上一帧 HUD 框；
 3) Kalman 匹配阈值默认 0.20、最大漏检 5 帧、目标容忍 12 帧，配合 `lockedTrackId` + `lockedBoxScore`
 锁住同一目标，不随单帧波动跳框。
+**专属版陀螺仪悬浮窗（大肥鱼悬浮窗改造）**：主界面「陀螺仪悬浮窗 · 专属版」开关打开（需悬浮窗权限），
+悬浮在屏幕左上，按住标题栏可拖动，「收起」折叠、「×」关闭。只保留陀螺仪链路参数——
+注入总开关 / 增益 / 角度换算 / 死区 / 最大角速度 / 单步 / 平滑 / 甩枪加速 / 甩枪倍率 / YAW·PITCH 反向 / 压枪三件套，
+外加置信度 / 锁敌范围 / 截取范围 / 预测倍率 / 锁框阈值 / 丢失容忍、Kalman（轨迹预测 / 框平滑 / 匹配 IoU / 最大漏检）、HUD 显示开关。
+改动写回 `AimConfig` 并保存，陀螺仪参数同步 `injectCommandLine` / `setAxes` 进 shm；
+主页与悬浮窗通过 `AimConfig.addListener` / `notifyChanged` 双向同步（`syncing` 期间不回写，避免互相触发）。
 **HUD 显示**：范围圈 / 检测框 / 中心准星
 **锁敌类别**：7 类色块 chips，点按开关；默认 body / head / range_body / range_head
 **三角洲预设**：一键写入整套陀螺仪起点参数并刷新界面

@@ -159,6 +159,24 @@
   }
 
   .footer-note { font-size: 11px; color: #66779A; text-align: center; line-height: 1.5; padding-top: 4px; white-space: pre-line; }
+
+  /* 专属版陀螺仪悬浮窗（演示用） */
+  .fpanel {
+    position: fixed; top: 70px; right: 10px; width: 250px; max-height: 72vh; overflow-y: auto; z-index: 50;
+    background: rgba(14,19,36,0.94); border: 1px solid rgba(94,225,255,0.53); border-radius: 18px;
+    padding: 8px 10px 10px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); backdrop-filter: blur(6px);
+  }
+  .fp-head { display: flex; align-items: center; gap: 6px; cursor: move; user-select: none; touch-action: none; }
+  .fp-title { flex: 1; font-size: 13px; font-weight: 700; color: #5EE1FF; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .fp-btn { font-size: 11px; color: #B8C6E6; background: rgba(255,255,255,0.13); border: 1px solid rgba(94,225,255,0.2); border-radius: 8px; padding: 2px 8px; cursor: pointer; }
+  .fp-close { color: #F87171; border-color: rgba(248,113,113,0.2); }
+  .fpanel .sw-row { padding: 4px 0; }
+  .fpanel .sw-label { font-size: 12px; }
+  .fpanel .sw-desc { display: none; }
+  .fpanel .sname { font-size: 11.5px; }
+  .fpanel .sval { font-size: 11.5px; }
+  .fpanel .slider { padding-top: 5px; }
+  .fp-foot { font-size: 9.5px; color: #66779A; text-align: center; padding-top: 6px; }
 </style>
 </head>
 <body>
@@ -196,39 +214,39 @@
   <div class="sec-title">陀螺仪瞄准 · 唯一执行通道</div>
   <label class="sw-row">
   <span class="sw-text"><span class="sw-label">陀螺仪注入总开关</span><span class="sw-desc">libgyro_shim.so hook 传感器 poll/read，写角度增量，不产生任何触摸事件</span></span>
-  <input class="switch" type="checkbox" checked>
+  <input class="switch" type="checkbox" checked data-k="enabled">
 </label>
 <div class="slider">
   <div class="slider-head"><span class="sname">增益 GAIN</span><span class="sval"></span></div>
-  <input class="range" type="range" min="0.2" max="2.0" step="0.05" value="1.0" data-dec="2" data-unit="">
+  <input class="range" type="range" min="0.2" max="2.0" step="0.05" value="1.0" data-dec="2" data-unit="" data-k="gain">
 </div>
 <div class="slider">
   <div class="slider-head"><span class="sname">角度换算 DEG/PX</span><span class="sval"></span></div>
-  <input class="range" type="range" min="0.05" max="1.0" step="0.01" value="0.3" data-dec="2" data-unit=" °/px">
+  <input class="range" type="range" min="0.05" max="1.0" step="0.01" value="0.3" data-dec="2" data-unit=" °/px" data-k="deg">
 </div>
 <div class="slider">
   <div class="slider-head"><span class="sname">死区 DEADBAND</span><span class="sval"></span></div>
-  <input class="range" type="range" min="0.0" max="0.5" step="0.01" value="0.05" data-dec="2" data-unit=" °">
+  <input class="range" type="range" min="0.0" max="0.5" step="0.01" value="0.05" data-dec="2" data-unit=" °" data-k="dead">
 </div>
 <div class="slider">
   <div class="slider-head"><span class="sname">最大角速度 MAX DEG/S</span><span class="sval"></span></div>
-  <input class="range" type="range" min="200" max="3600" step="100" value="3200" data-dec="0" data-unit=" °/s">
+  <input class="range" type="range" min="200" max="3600" step="100" value="3200" data-dec="0" data-unit=" °/s" data-k="maxdps">
 </div>
 <label class="sw-row">
   <span class="sw-text"><span class="sw-label">甩枪加速 FLICK BOOST</span><span class="sw-desc">手动快速转视角时，按误差分段放大增益/限速/单步并压低平滑滞后，防止跟不上锁敌</span></span>
-  <input class="switch" type="checkbox" checked>
+  <input class="switch" type="checkbox" checked data-k="flick">
 </label>
 <div class="slider">
   <div class="slider-head"><span class="sname">甩枪倍率 FLICK MAX</span><span class="sval"></span></div>
-  <input class="range" type="range" min="1.0" max="4.0" step="0.25" value="2.5" data-dec="2" data-unit=" x">
+  <input class="range" type="range" min="1.0" max="4.0" step="0.25" value="2.5" data-dec="2" data-unit=" x" data-k="flickmax">
 </div>
 <div class="slider">
   <div class="slider-head"><span class="sname">单步上限 MAX STEP</span><span class="sval"></span></div>
-  <input class="range" type="range" min="0.5" max="10.0" step="0.5" value="6.0" data-dec="1" data-unit=" °">
+  <input class="range" type="range" min="0.5" max="10.0" step="0.5" value="6.0" data-dec="1" data-unit=" °" data-k="step">
 </div>
 <div class="slider">
   <div class="slider-head"><span class="sname">平滑 SMOOTH</span><span class="sval"></span></div>
-  <input class="range" type="range" min="0.0" max="0.9" step="0.05" value="0.2" data-dec="2" data-unit="">
+  <input class="range" type="range" min="0.0" max="0.9" step="0.05" value="0.2" data-dec="2" data-unit="" data-k="smooth">
 </div>
 <div class="mini-label">注入目标</div>
 <div class="choice" data-choice><button class="ch on" type="button">目标进程</button><button class="ch" type="button">system_server</button></div>
@@ -242,23 +260,23 @@
 <div class="choice" data-choice><button class="ch on" type="button">自动</button><button class="ch" type="button">X</button><button class="ch" type="button">Y</button><button class="ch" type="button">Z</button></div>
 <label class="sw-row">
   <span class="sw-text"><span class="sw-label">YAW 反向</span><span class="sw-desc">gyroInvertYaw：水平方向反了就把这个打开</span></span>
-  <input class="switch" type="checkbox">
+  <input class="switch" type="checkbox" data-k="invyaw">
 </label>
 <label class="sw-row">
   <span class="sw-text"><span class="sw-label">PITCH 反向</span><span class="sw-desc">gyroInvertPitch：上下方向反了就把这个打开</span></span>
-  <input class="switch" type="checkbox">
+  <input class="switch" type="checkbox" data-k="invpitch">
 </label>
 <label class="sw-row">
   <span class="sw-text"><span class="sw-label">陀螺仪压枪</span><span class="sw-desc">recoilEnabled：大肥鱼口径，每帧抬枪 = 压枪强度 × 压枪角度，锁定后持续生效（只走陀螺仪）</span></span>
-  <input class="switch" type="checkbox" checked>
+  <input class="switch" type="checkbox" checked data-k="recoil">
 </label>
 <div class="slider">
   <div class="slider-head"><span class="sname">压枪强度 STRENGTH</span><span class="sval"></span></div>
-  <input class="range" type="range" min="0.0" max="8.0" step="0.25" value="2.5" data-dec="2" data-unit=" x">
+  <input class="range" type="range" min="0.0" max="8.0" step="0.25" value="2.5" data-dec="2" data-unit=" x" data-k="recoilS">
 </div>
 <div class="slider">
   <div class="slider-head"><span class="sname">压枪角度 RECOIL °/帧</span><span class="sval"></span></div>
-  <input class="range" type="range" min="0.0" max="0.3" step="0.01" value="0.05" data-dec="2" data-unit=" °">
+  <input class="range" type="range" min="0.0" max="0.3" step="0.01" value="0.05" data-dec="2" data-unit=" °" data-k="recoilA">
 </div>
 </div>
     <div class="card section">
@@ -373,6 +391,14 @@
 </label>
 </div>
     <div class="card section">
+  <div class="sec-title">陀螺仪悬浮窗 · 专属版</div>
+  <div class="note-dim">大肥鱼悬浮窗改造：只保留陀螺仪链路参数，可拖动 / 收起；悬浮窗改的数值会同步到这里，这里改的也会同步到悬浮窗</div>
+<label class="sw-row">
+  <span class="sw-text"><span class="sw-label">显示陀螺仪悬浮窗</span><span class="sw-desc">需要悬浮窗权限；打开后悬浮在屏幕左上，按住标题栏可拖动</span></span>
+  <input class="switch" type="checkbox" data-k="floatpanel">
+</label>
+</div>
+    <div class="card section">
   <div class="sec-title">锁敌类别 · 点击开关</div>
   <div class="chip-row"><button class="chip on" type="button" style="--c:#6EE7B7">body</button><button class="chip on" type="button" style="--c:#FF7A5C">head</button><button class="chip on" type="button" style="--c:#34D399">range_body</button><button class="chip on" type="button" style="--c:#FB7185">range_head</button></div><div class="chip-row"><button class="chip" type="button" style="--c:#5EE1FF">friendly</button><button class="chip" type="button" style="--c:#FFCC44">item</button><button class="chip" type="button" style="--c:#C084FC">infrared</button></div><div class="note-dim" style="padding-top:6px">敌方 body/head/range_* 可锁；friendly/item/infrared 默认排除</div>
 </div>
@@ -386,17 +412,141 @@
   </div>
 </div>
 
+
+<div class="fpanel" id="fpanel" style="display:none">
+  <div class="fp-head" id="fpHead">
+    <span class="fp-title">陀螺仪悬浮窗</span>
+    <button class="fp-btn" id="fpCollapse" type="button">收起</button>
+    <button class="fp-btn fp-close" id="fpClose" type="button">×</button>
+  </div>
+  <div class="fp-body" id="fpBody">
+    <label class="sw-row">
+  <span class="sw-text"><span class="sw-label">陀螺仪注入总开关</span><span class="sw-desc"></span></span>
+  <input class="switch" type="checkbox" checked data-k="enabled">
+</label>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">增益 GAIN</span><span class="sval"></span></div>
+  <input class="range" type="range" min="0.2" max="2.0" step="0.05" value="1.0" data-dec="2" data-unit="" data-k="gain">
+</div>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">角度换算 DEG/PX</span><span class="sval"></span></div>
+  <input class="range" type="range" min="0.05" max="1.0" step="0.01" value="0.3" data-dec="2" data-unit=" °/px" data-k="deg">
+</div>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">死区 DEADBAND</span><span class="sval"></span></div>
+  <input class="range" type="range" min="0.0" max="0.5" step="0.01" value="0.05" data-dec="2" data-unit=" °" data-k="dead">
+</div>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">最大角速度 MAX DEG/S</span><span class="sval"></span></div>
+  <input class="range" type="range" min="200" max="3600" step="100" value="3200" data-dec="0" data-unit=" °/s" data-k="maxdps">
+</div>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">单步上限 MAX STEP</span><span class="sval"></span></div>
+  <input class="range" type="range" min="0.5" max="10.0" step="0.5" value="6.0" data-dec="1" data-unit=" °" data-k="step">
+</div>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">平滑 SMOOTH</span><span class="sval"></span></div>
+  <input class="range" type="range" min="0.0" max="0.9" step="0.05" value="0.2" data-dec="2" data-unit="" data-k="smooth">
+</div>
+    <label class="sw-row">
+  <span class="sw-text"><span class="sw-label">甩枪加速 FLICK BOOST</span><span class="sw-desc"></span></span>
+  <input class="switch" type="checkbox" checked data-k="flick">
+</label>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">甩枪倍率 FLICK MAX</span><span class="sval"></span></div>
+  <input class="range" type="range" min="1.0" max="4.0" step="0.25" value="2.5" data-dec="2" data-unit=" x" data-k="flickmax">
+</div>
+    <label class="sw-row">
+  <span class="sw-text"><span class="sw-label">YAW 反向</span><span class="sw-desc"></span></span>
+  <input class="switch" type="checkbox" data-k="invyaw">
+</label>
+    <label class="sw-row">
+  <span class="sw-text"><span class="sw-label">PITCH 反向</span><span class="sw-desc"></span></span>
+  <input class="switch" type="checkbox" data-k="invpitch">
+</label>
+    <label class="sw-row">
+  <span class="sw-text"><span class="sw-label">陀螺仪压枪</span><span class="sw-desc"></span></span>
+  <input class="switch" type="checkbox" checked data-k="recoil">
+</label>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">压枪强度 STRENGTH</span><span class="sval"></span></div>
+  <input class="range" type="range" min="0.0" max="8.0" step="0.25" value="2.5" data-dec="2" data-unit=" x" data-k="recoilS">
+</div>
+    <div class="slider">
+  <div class="slider-head"><span class="sname">压枪角度 RECOIL °/帧</span><span class="sval"></span></div>
+  <input class="range" type="range" min="0.0" max="0.3" step="0.01" value="0.05" data-dec="2" data-unit=" °" data-k="recoilA">
+</div>
+    <div class="fp-foot">改动与主页双向同步 · 自动保存</div>
+  </div>
+</div>
+
+
 <script>
-  // 滑杆数值实时刷新
-  document.querySelectorAll('.range').forEach(function (r) {
+  // 滑杆数值实时刷新 + 主页 ↔ 悬浮窗按 data-k 双向同步
+  function fmtOf(r) {
+    var v = parseFloat(r.value), d = parseInt(r.dataset.dec || '0', 10);
+    return v.toFixed(d) + (r.dataset.unit || '');
+  }
+  function applyRange(r) {
     var out = r.closest('.slider').querySelector('.sval');
-    function fmt() {
-      var v = parseFloat(r.value), d = parseInt(r.dataset.dec || '0', 10);
-      out.textContent = v.toFixed(d) + (r.dataset.unit || '');
-    }
-    r.addEventListener('input', fmt);
-    fmt();
+    if (out) out.textContent = fmtOf(r);
+  }
+  document.querySelectorAll('.range').forEach(function (r) {
+    applyRange(r);
+    r.addEventListener('input', function () {
+      applyRange(r);
+      var k = r.dataset.k;
+      if (!k) return;
+      document.querySelectorAll('.range[data-k="' + k + '"]').forEach(function (o) {
+        if (o !== r) { o.value = r.value; applyRange(o); }
+      });
+    });
   });
+  document.querySelectorAll('input.switch').forEach(function (s) {
+    s.addEventListener('change', function () {
+      var k = s.dataset.k;
+      if (!k) return;
+      document.querySelectorAll('input.switch[data-k="' + k + '"]').forEach(function (o) {
+        if (o !== s) o.checked = s.checked;
+      });
+    });
+  });
+  // 悬浮窗显示开关 / 关闭 / 收起 / 拖动
+  var fpSwitch = document.querySelector('input.switch[data-k="floatpanel"]');
+  var fpanel = document.getElementById('fpanel');
+  if (fpSwitch && fpanel) {
+    fpSwitch.addEventListener('change', function () {
+      fpanel.style.display = fpSwitch.checked ? 'block' : 'none';
+    });
+  }
+  var fpClose = document.getElementById('fpClose');
+  if (fpClose && fpanel) fpClose.addEventListener('click', function () {
+    fpanel.style.display = 'none';
+    if (fpSwitch) fpSwitch.checked = false;
+  });
+  var fpCollapse = document.getElementById('fpCollapse');
+  var fpBody = document.getElementById('fpBody');
+  if (fpCollapse && fpBody) fpCollapse.addEventListener('click', function () {
+    var hidden = fpBody.style.display === 'none';
+    fpBody.style.display = hidden ? 'block' : 'none';
+    fpCollapse.textContent = hidden ? '收起' : '展开';
+  });
+  var fpHead = document.getElementById('fpHead');
+  if (fpHead && fpanel) {
+    var fpDrag = null;
+    fpHead.addEventListener('pointerdown', function (e) {
+      fpDrag = { x: e.clientX, y: e.clientY, left: fpanel.offsetLeft, top: fpanel.offsetTop };
+      if (fpHead.setPointerCapture) fpHead.setPointerCapture(e.pointerId);
+    });
+    fpHead.addEventListener('pointermove', function (e) {
+      if (!fpDrag) return;
+      fpanel.style.left = (fpDrag.left + e.clientX - fpDrag.x) + 'px';
+      fpanel.style.top = (fpDrag.top + e.clientY - fpDrag.y) + 'px';
+      fpanel.style.right = 'auto';
+    });
+    fpHead.addEventListener('pointerup', function () { fpDrag = null; });
+    fpHead.addEventListener('pointercancel', function () { fpDrag = null; });
+  }
   // 分段单选
   document.querySelectorAll('.choice').forEach(function (row) {
     row.addEventListener('click', function (e) {

@@ -78,6 +78,26 @@ object AimConfig {
     private const val P = "aim_cfg"
     private const val V = 26
 
+    // ── 变更通知：主页 ↔ 专属版陀螺仪悬浮窗双向同步 ──
+    @Volatile var rev: Long = 0L
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    fun addListener(l: () -> Unit) {
+        if (!listeners.contains(l)) listeners.add(l)
+    }
+
+    fun removeListener(l: () -> Unit) {
+        listeners.remove(l)
+    }
+
+    /** 任一方改了配置后调用：rev++ 并通知所有监听者把界面刷成最新值（监听者只读，不再回写） */
+    fun notifyChanged() {
+        rev++
+        for (l in listeners) {
+            try { l() } catch (_: Throwable) {}
+        }
+    }
+
     /** 全部持久化键；旧版触摸参数键在 load 时顺手清掉，不留在 SharedPreferences 里 */
     private val KEYS = setOf(
         "modelIndex", "enemyMask", "confidence",
@@ -182,5 +202,6 @@ object AimConfig {
             .putBoolean("autoSpeed", autoSpeed)
             .putBoolean("fastMode", fastMode)
             .putInt("ver", V).apply()
+        notifyChanged()
     }
 }
