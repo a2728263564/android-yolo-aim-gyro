@@ -1,0 +1,4 @@
+# 复制为 local.properties 后，把路径改成本机 Android SDK 目录。
+# Android Studio / CodeAssist 导入时会自动生成，一般不用手写。
+# Windows 反斜杠要转义，例如 sdk.dir=D\\:\\\\Android\\\\Sdk
+sdk.dir=/path/to/Android/Sdk
