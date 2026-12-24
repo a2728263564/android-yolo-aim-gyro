@@ -3,6 +3,9 @@
 大肥鱼 1.02.95「AI 吸附瞄准」的 **Root 方案** 完整移植，只保留**陀螺仪**这一条执行通道。
 识别 → 锁定 → 轨迹预测 → 陀螺仪角度注入，全程不产生任何触摸事件。
 
+> ▶ **在线演示 Demo（App 主页界面）**：[https://a2728263564.github.io/android-yolo-aim-gyro/](https://a2728263564.github.io/android-yolo-aim-gyro/)
+> 源码：`docs/index.html`（单文件，离线可打开）
+
 - 包名 `com.dafeiyu`（与大肥鱼 native 引擎的 QNN 缓存路径 `/data/data/com.dafeiyu/cache/qnn` 对齐）
 - namespace `com.dafeiyu`，versionName 4.0 / versionCode 5
 - 目标机型：arm64-v8a，Root（Magisk / KernelSU 均可，su 授权即可）
